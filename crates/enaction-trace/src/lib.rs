@@ -61,6 +61,7 @@
 
 pub mod belief;
 pub mod mass;
+pub mod observer;
 pub mod store;
 
 pub use mass::Mass;
