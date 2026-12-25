@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: MPL-2.0
+name: zz probe - creusot call at faba712 (scratch, DO NOT MERGE)
+
+# Scratch probe. The proof-gates.yml call, with only the callee SHA changed to a
+# commit that is reachable from the suite's main branch. Compare with
+# zz-probe-creusot-call.yml, which uses the pin that is on no branch.
+on:
+  push:
+    branches: ['scratch/creusot-probe-**']
+
+permissions:
+  contents: read
+
+jobs:
+  creusot:
+    name: Creusot (reusable gate)
+    permissions:
+      contents: read
+    uses: hyperpolymath/proven-cicd-and-workflows/.github/workflows/creusot-gate.yml@faba7124aee223098d33497bdadc96e111829752
+    with:
+      creusot_version: "0.13.0"
+      rust_nightly: nightly-2026-06-22
+      enforce_hollow: true
