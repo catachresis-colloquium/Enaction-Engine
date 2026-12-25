@@ -230,6 +230,9 @@ context_case() {
 
 context_case 'matching project, pull request and commit' success '.'
 context_case 'other repository refused' failure '.' pull_request 47 10 2026-11-15T10:00:00Z other-org/enaction-engine
+context_case 'the same repository in another letter case' success '.' pull_request 47 10 2026-11-15T10:00:00Z catachresis-colloquium/Enaction-Engine
+context_case 'other owner with the renamed repository refused' failure '.' pull_request 47 10 2026-11-15T10:00:00Z other-org/Enaction-Engine
+context_case 'longer repository name refused' failure '.' pull_request 47 10 2026-11-15T10:00:00Z catachresis-colloquium/Enaction-Engine-2
 context_case 'other project refused' failure '.details_url="https://sonarcloud.io/dashboard?id=other_project&pullRequest=47"'
 context_case 'old hyperpolymath project key refused' failure '.details_url="https://sonarcloud.io/dashboard?id=hyperpolymath_enaction-engine&pullRequest=47"'
 context_case 'old metadatastician project key refused' failure '.details_url="https://sonarcloud.io/dashboard?id=metadatastician_enaction-engine&pullRequest=47"'

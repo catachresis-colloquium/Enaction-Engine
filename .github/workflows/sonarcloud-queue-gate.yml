@@ -112,7 +112,9 @@ jobs:
         run: |
           set -euo pipefail
 
-          if [[ "$GITHUB_REPOSITORY" != "$EXPECTED_REPOSITORY" ]]; then
+          # GitHub repository names ignore letter case, and a rename can change the
+          # case that GITHUB_REPOSITORY reports, so compare in lower case.
+          if [[ "${GITHUB_REPOSITORY,,}" != "${EXPECTED_REPOSITORY,,}" ]]; then
             echo "::error::This workflow is bound to $EXPECTED_REPOSITORY."
             exit 1
           fi
