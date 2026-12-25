@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: MPL-2.0
+name: zz probe - creusot call as in proof-gates (scratch, DO NOT MERGE)
+
+# Scratch probe. The same reusable call as proof-gates.yml, alone in its own
+# file, so its startup result is not confounded with anything else.
+on:
+  push:
+    branches: ['scratch/creusot-probe-**']
+
+permissions:
+  contents: read
+
+jobs:
+  creusot:
+    name: Creusot (reusable gate)
+    permissions:
+      contents: read
+    uses: hyperpolymath/proven-cicd-and-workflows/.github/workflows/creusot-gate.yml@d415d8b92d7a2edeab64f0d816ff9ad12cad4392
+    with:
+      creusot_version: "0.13.0"
+      rust_nightly: nightly-2026-06-22
+      enforce_hollow: true
