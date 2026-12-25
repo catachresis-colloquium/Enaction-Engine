@@ -36,7 +36,7 @@ logs. Packets that rest on unread material say so.
 - Done when: the command exits 0 and `scripts/check-proofs.sh agda` lists the module.
 - Do not touch: `step.rs`, the other proof files.
 - Depends on: nothing.
-- Suits: needs deep reasoning. Done on this branch: all four results check under Agda 2.9.0 with the canonical flags. `scripts/check-proofs.sh agda` was not run.
+- Suits: needs deep reasoning. Done on this branch: all results, including cut independence for cap-free runs, check under Agda 2.9.0 with the canonical flags. `scripts/check-proofs.sh agda` was not run.
 - Limit to state in any write-up: the model uses exact naturals. The Rust uses
   `f64`. Rounding is not modelled, so nothing here bounds floating-point drift.
 

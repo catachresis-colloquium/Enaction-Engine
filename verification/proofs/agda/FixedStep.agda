@@ -28,12 +28,21 @@
 --   conserved      when the cap does not fire, no time is lost or invented:
 --                  steps * dt + new accumulator ≡ old accumulator + frame.
 --   lost           an instance where the cap fires and time is lost.
+--   run-nocap      a run in which the cap never fires, started with less than
+--                  one step in the accumulator, runs (acc + total) / dt steps
+--                  and leaves (acc + total) % dt.
+--   cut-independent-nocap  hence two cap-free runs from zero over the same
+--                  total time run the same number of steps.
 
 module FixedStep where
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _*_; _∸_; _≤ᵇ_)
-open import Data.Nat.DivMod using (_/_; _%_; m≡m%n+[m/n]*n)
-open import Data.Nat.Properties using (+-comm; m+n∸n≡m)
+open import Data.Nat using (ℕ; zero; suc; _+_; _*_; _∸_; _≤ᵇ_; _<_; s≤s; z≤n)
+open import Data.Nat.DivMod
+  using (_/_; _%_; m≡m%n+[m/n]*n; [m+kn]%n≡m%n; m%n<n; m<n⇒m%n≡m; m<n⇒m/n≡0;
+         m*n/n≡m; +-distrib-/-∣ʳ)
+open import Data.Nat.Divisibility using (n∣m*n)
+open import Data.Unit using (⊤)
+open import Data.Nat.Properties using (+-comm; +-assoc; +-identityʳ; m+n∸n≡m)
 open import Data.Bool using (Bool; true; false; if_then_else_)
 open import Data.List using (List; []; _∷_)
 open import Data.Product using (_×_; _,_; proj₁; proj₂)
@@ -105,3 +114,60 @@ conserved d m acc r nocap rewrite nocap =
 -- accumulator accounts for 1 tick of the 2 supplied.
 lost : proj₁ (advance 0 0 0 2) * 1 + proj₂ (advance 0 0 0 2) ≡ 1
 lost = refl
+
+------------------------------------------------------------------------
+-- Runs in which the cap never fires.
+
+-- The cap test is false at every frame of the run.
+NoCap : (d m acc : ℕ) → List ℕ → Set
+NoCap d m acc []           = ⊤
+NoCap d m acc (zero ∷ rs)  = NoCap d m acc rs
+NoCap d m acc (suc r ∷ rs) =
+  ((suc m ≤ᵇ (acc + suc r) / suc d) ≡ false) × NoCap d m ((acc + suc r) % suc d) rs
+
+-- Without the cap, one call is plain division with remainder.
+advance-nocap : ∀ d m acc r →
+  (suc m ≤ᵇ (acc + suc r) / suc d) ≡ false →
+  advance d m acc (suc r) ≡ ((acc + suc r) / suc d , (acc + suc r) % suc d)
+advance-nocap d m acc r nocap rewrite nocap =
+  cong (a / n ,_)
+    (trans (cong (_∸ (a / n) * n) (m≡m%n+[m/n]*n a n)) (m+n∸n≡m (a % n) ((a / n) * n)))
+  where
+    n = suc d
+    a = acc + suc r
+
+-- Without the cap, a run from a sub-step accumulator is division of the
+-- total: no step lost, none extra, whatever the frames.
+run-nocap : ∀ d m acc rs → acc < suc d → NoCap d m acc rs →
+  (proj₁ (run d m acc rs) ≡ (acc + sum rs) / suc d) ×
+  (proj₂ (run d m acc rs) ≡ (acc + sum rs) % suc d)
+run-nocap d m acc [] acc<n _ rewrite +-identityʳ acc =
+  sym (m<n⇒m/n≡0 acc<n) , sym (m<n⇒m%n≡m acc<n)
+run-nocap d m acc (zero ∷ rs) acc<n nc = run-nocap d m acc rs acc<n nc
+run-nocap d m acc (suc r ∷ rs) acc<n (nocap , nc)
+  rewrite advance-nocap d m acc r nocap =
+    trans (cong (q +_) (proj₁ ih))
+          (trans (+-comm q ((a % n + S) / n))
+                 (sym (trans (cong (_/ n) eq)
+                             (trans (+-distrib-/-∣ʳ (a % n + S) (n∣m*n q))
+                                    (cong ((a % n + S) / n +_) (m*n/n≡m q n))))))
+  , trans (proj₂ ih) (sym (trans (cong (_% n) eq) ([m+kn]%n≡m%n (a % n + S) q n)))
+  where
+    n = suc d
+    a = acc + suc r
+    q = a / n
+    S = sum rs
+    ih = run-nocap d m (a % n) rs (m%n<n a n) nc
+    eq : acc + (suc r + S) ≡ (a % n + S) + q * n
+    eq = trans (sym (+-assoc acc (suc r) S))
+        (trans (cong (_+ S) (m≡m%n+[m/n]*n a n))
+        (trans (+-assoc (a % n) (q * n) S)
+        (trans (cong (a % n +_) (+-comm (q * n) S))
+               (sym (+-assoc (a % n) S (q * n))))))
+
+-- So two cap-free runs over the same total time run the same number of steps.
+cut-independent-nocap : ∀ d m (fs gs : List ℕ) →
+  NoCap d m 0 fs → NoCap d m 0 gs → sum fs ≡ sum gs → steps d m fs ≡ steps d m gs
+cut-independent-nocap d m fs gs nf ng eq =
+  trans (proj₁ (run-nocap d m 0 fs (s≤s z≤n) nf))
+        (trans (cong (_/ suc d) eq) (sym (proj₁ (run-nocap d m 0 gs (s≤s z≤n) ng))))
