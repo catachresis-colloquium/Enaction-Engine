@@ -83,17 +83,30 @@ logs. Packets that rest on unread material say so.
 - Depends on: P1.
 - Suits: Sonnet. Done on this branch: two tests added, `cargo test -p enaction-time` passes (20 in `step`).
 
-== P5. Say plainly in the docs that the cap drops steps
+== P5. Correct the replay promise in the `FixedStep` docs
 
 - Absorbs: part of #160.
-- Goal: the doc comment at step.rs lines 7 to 9 ("a run stays a pure function of
-  its inputs") is qualified: the step count is a function of the frame sequence,
-  not of total time, once the cap fires.
-- Files: `crates/enaction-time/src/step.rs` (comments only).
-- Command: `cargo test -p enaction-time --doc`
-- Done when: doc tests pass and the comment names `took_shortcut`.
+- Finding: `crates/enaction-time/src/step.rs` lines 8 to 9 say: "The simulation
+  never sees a partial step, so a run stays a pure function of its inputs and
+  remains replayable, snapshottable and lockstep-safe." This holds only if
+  "inputs" means the exact sequence of frame times. It is untrue, once the cap
+  fires, for a replay or lockstep peer that knows only total elapsed time, or
+  that cuts the same time into different frames: 9 ticks in one frame run 8
+  steps, in frames of 4 and 5 they run 9 (test
+  `once_the_cap_fires_the_step_count_depends_on_the_frame_cut`).
+  README.adoc "Current limitations" already says the cap drops time;
+  ARCHITECTURE.md and docs/STATE-VISUALIZER.adoc ("records replayable inputs")
+  do not say what a replay must record. Other docs were searched by keyword
+  only, not read in full.
+- Goal: the comment says what a replay must record: the step count returned by
+  each `advance` (preferred: small, and immune to `f64` differences), or the
+  exact frame times. Add the same sentence to the host-boundary section of
+  ARCHITECTURE.md.
+- Files: `crates/enaction-time/src/step.rs` (comments only), `ARCHITECTURE.md`.
+- Command: `cargo test -p enaction-time`
+- Done when: tests pass and the comment names `took_shortcut` and the record.
 - Do not touch: code.
-- Depends on: the decision below.
+- Depends on: decision 2 below.
 - Suits: Haiku.
 
 == P6. Host boundary and replay receipt for IDApTIK
