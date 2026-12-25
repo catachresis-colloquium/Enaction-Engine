@@ -5,8 +5,19 @@
 /// current frame falls.
 ///
 /// Feed it real elapsed time; it tells you how many equal-sized steps are owed.
-/// The simulation never sees a partial step, so a run stays a pure function of
-/// its inputs and remains replayable, snapshottable and lockstep-safe.
+/// The simulation never sees a partial step, so a run is a pure function of
+/// its inputs and of the number of steps run in each frame.
+///
+/// # Replay and lockstep
+///
+/// The step counts are a function of the exact sequence of `real_dt` values,
+/// not of the total elapsed time. Cutting the same time into different frames
+/// can change them: once the cap described below fires, and through `f64`
+/// rounding even when it does not (a step may land one frame earlier or
+/// later). So a replay or a lockstep peer must be driven by
+/// the number of steps [`advance`](Self::advance) returned for each frame, or
+/// by step index. Recording elapsed time and calling `advance` again
+/// reproduces a run only if the frame sequence is reproduced bit for bit.
 ///
 /// ```
 /// use enaction_time::FixedStep;

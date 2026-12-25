@@ -272,3 +272,160 @@ fn below_the_cap_the_step_count_ignores_the_frame_cut() {
     assert_eq!(total_steps(&[3, 4]), (7, false));
     assert_eq!(total_steps(&[1, 1, 1, 1, 1, 1, 1]), (7, false));
 }
+
+// ── what a replay must record ───────────────────────────────────────────────
+//
+// The engine has no frame-time recorder: traces and reductions are ordered by
+// step index (`tick`), never by elapsed time. These tests pin the host
+// contract that follows. A toy simulation is driven live through a long
+// frame, then replayed two ways.
+
+/// A toy step function: order-sensitive, so a lost or extra step shows.
+fn toy_step(state: u64, input: u64) -> u64 {
+    state
+        .wrapping_mul(6_364_136_223_846_793_005)
+        .wrapping_add(input)
+}
+
+/// Run live: per frame, `(elapsed ticks, input)`. Returns the final state and
+/// the log a host should keep: per frame, `(steps run, input)`.
+fn live_run(frames: &[(u32, u64)]) -> (u64, Vec<(u32, u64)>) {
+    let mut clock = FixedStep::from_seconds(TICK);
+    let mut state = 0;
+    let mut log = Vec::new();
+    for &(ticks, input) in frames {
+        let steps = clock.advance(f64::from(ticks) * TICK);
+        for _ in 0..steps {
+            state = toy_step(state, input);
+        }
+        log.push((steps, input));
+    }
+    (state, log)
+}
+
+/// Replay from the step log alone: no clock, no elapsed time.
+fn replay_from_step_log(log: &[(u32, u64)]) -> u64 {
+    let mut state = 0;
+    for &(steps, input) in log {
+        for _ in 0..steps {
+            state = toy_step(state, input);
+        }
+    }
+    state
+}
+
+/// A run with one stalled frame of 11 ticks between two healthy ones.
+const STALLED_RUN: [(u32, u64); 3] = [(3, 7), (11, 8), (2, 9)];
+
+#[test]
+fn a_replay_from_recorded_step_counts_reproduces_a_run_with_a_long_frame() {
+    let (live, log) = live_run(&STALLED_RUN);
+    assert_eq!(log, vec![(3, 7), (8, 8), (2, 9)], "the stall was capped");
+    assert_eq!(replay_from_step_log(&log), live);
+}
+
+#[test]
+fn a_replay_from_the_same_frame_times_reproduces_the_run() {
+    // Feeding the identical frame sequence to a fresh clock is also sound:
+    // the clock is a deterministic function of that sequence.
+    let (live, log) = live_run(&STALLED_RUN);
+    let (again, log_again) = live_run(&STALLED_RUN);
+    assert_eq!((again, log_again), (live, log));
+}
+
+#[test]
+fn a_replay_that_recuts_the_same_elapsed_time_does_not_reproduce_it() {
+    // The same 16 ticks and the same inputs over the same spans of time, but
+    // the stalled frame is delivered as 6 + 5 ticks. No frame hits the cap,
+    // so all 16 steps run where the live run ran 13.
+    let (live, log) = live_run(&STALLED_RUN);
+    let recut = [(3, 7), (6, 8), (5, 8), (2, 9)];
+    let (replayed, recut_log) = live_run(&recut);
+    assert_eq!(log.iter().map(|&(s, _)| s).sum::<u32>(), 13);
+    assert_eq!(recut_log.iter().map(|&(s, _)| s).sum::<u32>(), 16);
+    assert_ne!(
+        replayed, live,
+        "elapsed time alone does not determine a run"
+    );
+}
+
+// ── f64 rounding and the frame cut ──────────────────────────────────────────
+
+#[test]
+fn below_the_cap_f64_rounding_can_still_make_the_frame_cut_matter() {
+    // 0.1 is not exactly representable; 0.25 and 0.5 are, and 0.25 + 0.25 is
+    // exactly 0.5. Half a second in one frame runs five steps; in two frames
+    // it runs four. The cap fires in neither run.
+    assert_eq!((0.25_f64 + 0.25).to_bits(), 0.5_f64.to_bits());
+
+    let mut whole = FixedStep::from_seconds(0.1);
+    let mut whole_steps = whole.advance(0.5);
+    assert!(!whole.took_shortcut());
+
+    let mut split = FixedStep::from_seconds(0.1);
+    let mut split_steps = split.advance(0.25);
+    assert!(!split.took_shortcut());
+    split_steps += split.advance(0.25);
+    assert!(!split.took_shortcut());
+
+    assert_eq!(whole_steps, 5);
+    assert_eq!(split_steps, 4);
+    // The split run has not lost the time: it sits a rounding error short of
+    // the fifth step.
+    assert!(split.alpha() > 0.999_999, "alpha {}", split.alpha());
+    assert!(whole.alpha() < 1e-9, "alpha {}", whole.alpha());
+
+    // The one-step difference persists while later frames keep both runs on
+    // the same side of a step boundary.
+    for _ in 0..10 {
+        split_steps += split.advance(0.1);
+        whole_steps += whole.advance(0.1);
+    }
+    assert_eq!(whole_steps, 15);
+    assert_eq!(split_steps, 14);
+}
+
+/// Exact value of an `f64` in units of 2^-60. Panics if it is not a whole
+/// number of such units.
+fn exact(x: f64) -> i128 {
+    let scaled = x * (1_u128 << 60) as f64; // exact: a power-of-two scaling
+    assert_eq!(scaled.fract(), 0.0, "{x} is finer than 2^-60");
+    scaled as i128
+}
+
+#[test]
+fn over_a_long_cap_free_run_the_step_count_tracks_exact_arithmetic() {
+    // An observation on fixed pseudo-random frames, not a guarantee: after
+    // every one of 400,000 frames the f64 clock has run exactly the number of
+    // steps that exact arithmetic on the same f64 inputs gives, and running
+    // the frames in pairs gives the same count at every pair boundary.
+    for dt in [1.0 / 60.0, 0.01, 1.0 / 144.0] {
+        let grain = (1_u64 << 40) as f64;
+        let span = (1.5 * dt * grain) as u64;
+        let mut single = FixedStep::from_seconds(dt);
+        let mut paired = FixedStep::from_seconds(dt);
+        let (mut single_steps, mut paired_steps, mut total) = (0_i128, 0_i128, 0_i128);
+        let mut held: Option<f64> = None;
+        let mut x: u64 = 88_172_645_463_325_252;
+        for _ in 0..400_000 {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            let frame = ((x >> 11) % span + 1) as f64 / grain;
+            total += exact(frame);
+            single_steps += i128::from(single.advance(frame));
+            assert!(!single.took_shortcut());
+            assert_eq!(single_steps, total / exact(dt), "dt {dt}");
+            match held.take() {
+                None => held = Some(frame),
+                Some(first) => {
+                    let both = first + frame;
+                    assert_eq!(exact(both), exact(first) + exact(frame));
+                    paired_steps += i128::from(paired.advance(both));
+                    assert!(!paired.took_shortcut());
+                    assert_eq!(paired_steps, single_steps, "dt {dt}");
+                }
+            }
+        }
+    }
+}

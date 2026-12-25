@@ -68,46 +68,27 @@ logs. Packets that rest on unread material say so.
 - Depends on: nothing.
 - Suits: Haiku.
 
-== P4. Tests for the cap and for frame-cut independence
+== P4. Tests for the cap and for frame-cut independence (done)
 
 - Absorbs: #160 (test part).
-- Goal: tests that pin the behaviour P1 proves.
-- Files: `crates/enaction-time/tests/step.rs`.
-- Change: add (a) a test that one long frame and the same time in short frames
-  give different step counts once the cap fires, and that `took_shortcut` is
-  true in the long case; (b) a test that with integer-valued `dt` and frames
-  (exact in `f64`) and no cap hit, the totals agree.
-- Command: `cargo test -p enaction-time --test step`
-- Done when: both tests pass and neither existing test is changed.
-- Do not touch: `step.rs`.
-- Depends on: P1.
-- Suits: Sonnet. Done on this branch: two tests added, `cargo test -p enaction-time` passes (20 in `step`).
+- Done on branches `claude/fable-plan-1225` and `claude/replay-steps`: tests in
+  `crates/enaction-time/tests/step.rs` pin the cap case, the cap-free case, the
+  `f64` case below the cap, and the three ways of replaying a stalled run.
+  `cargo test -p enaction-time` passes (25 in `step`).
 
-== P5. Correct the replay promise in the `FixedStep` docs
+== P5. Correct the replay promise in the `FixedStep` docs (done)
 
 - Absorbs: part of #160.
-- Finding: `crates/enaction-time/src/step.rs` lines 8 to 9 say: "The simulation
-  never sees a partial step, so a run stays a pure function of its inputs and
-  remains replayable, snapshottable and lockstep-safe." This holds only if
-  "inputs" means the exact sequence of frame times. It is untrue, once the cap
-  fires, for a replay or lockstep peer that knows only total elapsed time, or
-  that cuts the same time into different frames: 9 ticks in one frame run 8
-  steps, in frames of 4 and 5 they run 9 (test
-  `once_the_cap_fires_the_step_count_depends_on_the_frame_cut`).
-  README.adoc "Current limitations" already says the cap drops time;
-  ARCHITECTURE.md and docs/STATE-VISUALIZER.adoc ("records replayable inputs")
-  do not say what a replay must record. Other docs were searched by keyword
-  only, not read in full.
-- Goal: the comment says what a replay must record: the step count returned by
-  each `advance` (preferred: small, and immune to `f64` differences), or the
-  exact frame times. Add the same sentence to the host-boundary section of
-  ARCHITECTURE.md.
-- Files: `crates/enaction-time/src/step.rs` (comments only), `ARCHITECTURE.md`.
-- Command: `cargo test -p enaction-time`
-- Done when: tests pass and the comment names `took_shortcut` and the record.
-- Do not touch: code.
-- Depends on: decision 2 below.
-- Suits: Haiku.
+- Finding: `crates/enaction-time/src/step.rs` said "a run stays a pure function
+  of its inputs and remains replayable, snapshottable and lockstep-safe". That
+  held only if "inputs" meant the exact frame sequence.
+- What exists: the engine has no frame-time recorder. `TraceEvent` and
+  `EpistemicEvent` carry an integer `tick`, and
+  `enaction_contracts::reduce::replay` folds events in `(tick, sequence)`
+  order without consulting a clock. So the engine's own replay is already
+  driven by step index and is not affected. No stored format was changed.
+- Done on branch `claude/replay-steps`: the comment in `step.rs` and the host
+  boundary section of `ARCHITECTURE.md` now say what a host must record.
 
 == P6. Host boundary and replay receipt for IDApTIK
 
@@ -123,9 +104,52 @@ logs. Packets that rest on unread material say so.
 - Depends on: P1, P3.
 - Suits: Opus. The parity test was not read for this plan.
 
+== P7. A tick-based clock beside `FixedStep`
+
+- Absorbs: nothing open; follows from P1.
+- Goal: a clock whose step count is a function of total elapsed time alone.
+- Why: with `f64`, frames of 0.25 s and 0.25 s at a 0.1 s step run 4 steps and
+  one frame of 0.5 s runs 5, with no cap involved (test
+  `below_the_cap_f64_rounding_can_still_make_the_frame_cut_matter`). Over whole
+  ticks this cannot happen: `runT-div`, `cut-independent-ticks` and
+  `conserved-ticks` in `verification/proofs/agda/FixedStep.agda`.
+- Files: new `crates/enaction-time/src/tick.rs`; export from `lib.rs`; new
+  `crates/enaction-time/tests/tick.rs`.
+- Change: `TickStep { step_ticks: u64, accumulator: u64, max_steps: u32 }` with
+  `advance(elapsed_ticks: u64) -> u32` as `(acc + elapsed) / step` and
+  remainder; `alpha()` as `acc as f64 / step as f64` for drawing only. The host
+  converts its timer to integer ticks (for example nanoseconds) once, at the
+  boundary. Keep `FixedStep` unchanged. State the cap policy chosen under
+  decision 4, and guard `acc + elapsed` against overflow.
+- Command: `cargo test -p enaction-time`
+- Done when: a property test shows equal step counts for any two cuts of the
+  same total when the cap does not fire, and the Agda model header maps to the
+  new source lines.
+- Do not touch: `step.rs` behaviour.
+- Depends on: decisions 1 and 4. ADR-0012 asks for a concrete use first.
+- Suits: Sonnet for the code, Opus for review against the model.
+
+== P8. Prove or measure a bound on `f64` drift in `FixedStep`
+
+- Absorbs: nothing open.
+- Goal: a stated bound on how far the `f64` step count can be from exact
+  arithmetic on the same inputs.
+- What is known: one step of difference exists and can persist (P7's test).
+  On 400,000 pseudo-random cap-free frames at three step lengths the count
+  equalled the exact count after every frame (test
+  `over_a_long_cap_free_run_the_step_count_tracks_exact_arithmetic`). That is
+  an observation. No bound is proved, and none larger than one step was seen.
+- Files: a new proof file in a prover with floating-point support (Why3 is
+  configured in `why3find.json`), or a written error analysis in `docs/theory/`.
+- Done when: the bound is machine-checked, or the analysis is reviewed.
+- Depends on: nothing. Less urgent if P7 is adopted.
+- Suits: needs deep reasoning.
+
 == Decisions only Jonathan can make
 
 1. Is dropping steps under the cap the intended contract for lockstep and
    replay, or should a replaying host be given a mode that never drops?
 2. Should a replay receipt store frame times or per-frame step counts?
 3. Whether #157 stays open as the parent once P1 to P6 exist.
+4. For a tick clock (P7): no cap, a cap that drops steps and reports how many,
+   or a cap that carries the backlog to later frames.
