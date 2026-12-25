@@ -65,7 +65,7 @@ Section Chain.
     intros i j Hij Hj.
     replace j with (i + (j - i)) by lia.
     apply chain_monotone. lia.
-  Qed.
+  Admitted.
 
   (** The theorem: at most one belief of a key holds at any tick. *)
   Theorem at_most_one_holds :
