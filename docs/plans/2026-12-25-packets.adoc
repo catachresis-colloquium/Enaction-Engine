@@ -1,8 +1,6 @@
-<!--
-SPDX-License-Identifier: CC-BY-SA-4.0
-SPDX-FileCopyrightText: 2026 Jonathan D.A. Jewell <j.d.a.jewell@open.ac.uk>
--->
-# Packet plan, 25 December 2026
+// SPDX-License-Identifier: CC-BY-SA-4.0
+// Copyright (c) Jonathan D.A. Jewell <j.d.a.jewell@open.ac.uk>
+= Packet plan, 25 December 2026
 
 Written in a short window. What was read: the open issue list and the bodies of
 #65, #77, #86, #158 to #161 (first lines only), `crates/enaction-time/src/step.rs`
@@ -11,7 +9,7 @@ and a grep of Rust and proof sources for TODO, FIXME, postulate, believe_me, sor
 Not read: AUDIT.adoc, CHANGELOG.md, the Coq, Lean and Idris proof trees, CI run
 logs. Packets that rest on unread material say so.
 
-## Merges and drops
+== Merges and drops
 
 - Open issues: #157 (parent plan), #158 to #161 (its four children), #65, #77, #86.
   No open pull requests.
@@ -22,7 +20,7 @@ logs. Packets that rest on unread material say so.
   all policy comments ("no postulate", "no believe_me"). No job arises.
 - Nothing was found to be already done. No job was dropped on that ground.
 
-## P1. Fixed-step clock: prove what holds, refute what does not
+== P1. Fixed-step clock: prove what holds, refute what does not
 
 - Absorbs: #160 (proof part).
 - Goal: a checked statement about `FixedStep::advance` and how it depends on the
@@ -38,11 +36,11 @@ logs. Packets that rest on unread material say so.
 - Done when: the command exits 0 and `scripts/check-proofs.sh agda` lists the module.
 - Do not touch: `step.rs`, the other proof files.
 - Depends on: nothing.
-- Suits: needs deep reasoning. In hand on this branch; see the file for its state.
+- Suits: needs deep reasoning. Done on this branch: all four results check under Agda 2.9.0 with the canonical flags. `scripts/check-proofs.sh agda` was not run.
 - Limit to state in any write-up: the model uses exact naturals. The Rust uses
   `f64`. Rounding is not modelled, so nothing here bounds floating-point drift.
 
-## P2. Red-check triage, one pull request per root cause
+== P2. Red-check triage, one pull request per root cause
 
 - Absorbs: #159, #65, #77, #86.
 - Goal: each red check has a named cause and either a fix or a written reason.
@@ -56,7 +54,7 @@ logs. Packets that rest on unread material say so.
 - Depends on: nothing.
 - Suits: Sonnet. Current state of these checks was not tested for this plan.
 
-## P3. Census of the deterministic-simulation parts
+== P3. Census of the deterministic-simulation parts
 
 - Absorbs: #158.
 - Goal: one table: crate, what it does, tests present, proofs present, consumer.
@@ -70,7 +68,7 @@ logs. Packets that rest on unread material say so.
 - Depends on: nothing.
 - Suits: Haiku.
 
-## P4. Tests for the cap and for frame-cut independence
+== P4. Tests for the cap and for frame-cut independence
 
 - Absorbs: #160 (test part).
 - Goal: tests that pin the behaviour P1 proves.
@@ -85,7 +83,7 @@ logs. Packets that rest on unread material say so.
 - Depends on: P1.
 - Suits: Sonnet.
 
-## P5. Say plainly in the docs that the cap drops steps
+== P5. Say plainly in the docs that the cap drops steps
 
 - Absorbs: part of #160.
 - Goal: the doc comment at step.rs lines 7 to 9 ("a run stays a pure function of
@@ -98,7 +96,7 @@ logs. Packets that rest on unread material say so.
 - Depends on: the decision below.
 - Suits: Haiku.
 
-## P6. Host boundary and replay receipt for IDApTIK
+== P6. Host boundary and replay receipt for IDApTIK
 
 - Absorbs: #161.
 - Goal: a written contract: what the host supplies per frame, what a replay
@@ -112,7 +110,7 @@ logs. Packets that rest on unread material say so.
 - Depends on: P1, P3.
 - Suits: Opus. The parity test was not read for this plan.
 
-## Decisions only Jonathan can make
+== Decisions only Jonathan can make
 
 1. Is dropping steps under the cap the intended contract for lockstep and
    replay, or should a replaying host be given a mode that never drops?
