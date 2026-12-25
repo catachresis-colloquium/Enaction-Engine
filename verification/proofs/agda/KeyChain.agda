@@ -25,8 +25,6 @@ open import Data.Empty using (⊥-elim)
 open import Relation.Binary using (tri<; tri≈; tri>)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst; sym)
 
-postulate planted-hole : ∀ {A : Set} → A
-
 module Chain (n : ℕ) (vf : ℕ → ℕ) where
 
   -- What the validator checks, edge by edge.
