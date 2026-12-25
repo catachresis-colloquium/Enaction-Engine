@@ -274,11 +274,19 @@ jobs:
   # not optional: do not add continue-on-error or an `if:` to it. Job-level
   # reusable-workflow calls are not entered in actions.lock (see
   # scripts/check-lock-sync.sh).
+  #
+  # The pin must be a commit that is on a branch of the suite repository. The
+  # earlier pin, d415d8b, is on no branch or tag (only on a pull request head),
+  # and from 2026-12-05 the runs of this workflow had no jobs at all. The same
+  # call at three commits that are ancestors of the suite main started; at
+  # d415d8b it did not. 47616cb is an ancestor of that main and, run on this
+  # tree (run 51808333467), ran both planted controls, proved the one
+  # contract-bearing crate and passed.
   creusot:
     name: Creusot (reusable gate)
     permissions:
       contents: read
-    uses: hyperpolymath/proven-cicd-and-workflows/.github/workflows/creusot-gate.yml@d415d8b92d7a2edeab64f0d816ff9ad12cad4392
+    uses: hyperpolymath/proven-cicd-and-workflows/.github/workflows/creusot-gate.yml@47616cb5cd11b080a4e0a24862a5ecdb54adc2e6
     with:
       creusot_version: "0.13.0"
       rust_nightly: nightly-2026-06-22
