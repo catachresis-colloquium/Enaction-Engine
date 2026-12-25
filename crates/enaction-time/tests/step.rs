@@ -229,3 +229,46 @@ fn driving_a_buffer_from_the_clock_never_leaves_the_interval() {
     }
     assert!(x > 0.0, "the run must actually have stepped");
 }
+
+// Documented behaviour, pinned: the cap discards time, so the number of steps
+// depends on how elapsed time is cut into frames once the cap fires. Below the
+// cap it does not. The step is a power of two and every frame a whole number
+// of steps, so the `f64` arithmetic here is exact. The same instances are
+// checked against a model in verification/proofs/agda/FixedStep.agda.
+
+/// One eighth of a second: exactly representable.
+const TICK: f64 = 0.125;
+
+fn total_steps(frames_in_ticks: &[u32]) -> (u32, bool) {
+    let mut clock = FixedStep::from_seconds(TICK);
+    let mut steps = 0;
+    let mut any_shortcut = false;
+    for &ticks in frames_in_ticks {
+        steps += clock.advance(f64::from(ticks) * TICK);
+        any_shortcut |= clock.took_shortcut();
+    }
+    (steps, any_shortcut)
+}
+
+#[test]
+fn once_the_cap_fires_the_step_count_depends_on_the_frame_cut() {
+    // Nine ticks of elapsed time either way, with the default cap of eight.
+    assert_eq!(
+        total_steps(&[9]),
+        (8, true),
+        "one long frame hits the cap and drops a step, and says so"
+    );
+    assert_eq!(
+        total_steps(&[4, 5]),
+        (9, false),
+        "the same time in two frames runs every step"
+    );
+}
+
+#[test]
+fn below_the_cap_the_step_count_ignores_the_frame_cut() {
+    // Seven ticks either way: the cap never fires.
+    assert_eq!(total_steps(&[7]), (7, false));
+    assert_eq!(total_steps(&[3, 4]), (7, false));
+    assert_eq!(total_steps(&[1, 1, 1, 1, 1, 1, 1]), (7, false));
+}

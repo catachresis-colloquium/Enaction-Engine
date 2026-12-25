@@ -81,7 +81,7 @@ logs. Packets that rest on unread material say so.
 - Done when: both tests pass and neither existing test is changed.
 - Do not touch: `step.rs`.
 - Depends on: P1.
-- Suits: Sonnet.
+- Suits: Sonnet. Done on this branch: two tests added, `cargo test -p enaction-time` passes (20 in `step`).
 
 == P5. Say plainly in the docs that the cap drops steps
 
