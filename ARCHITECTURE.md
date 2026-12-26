@@ -94,6 +94,12 @@ for _ in 0..clock.advance(real_dt) {
 draw(poses.sample(slot, clock.alpha())); // presentation only
 ```
 
+A host that records a run for replay or lockstep records, per frame, the number
+of steps `advance` returned (or stamps inputs with the step index, as the trace
+and reduction contracts already do with `tick`). It does not record elapsed
+time and call `advance` again: the step count depends on how time is cut into
+frames once the step cap fires, and through `f64` rounding even below it.
+
 The engine does not assign semantic meaning to a buffer slot. Future reusable
 host contracts should expose versioned, typed events and state views without
 forcing games into an engine-owned domain ontology.
