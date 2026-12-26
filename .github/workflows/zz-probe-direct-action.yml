@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: MPL-2.0
+name: zz probe - direct nested action (scratch, DO NOT MERGE)
+
+# Scratch probe. Uses, directly in this repo, the one action that the Creusot
+# reusable gate runs and that no other workflow here uses. If this run has no
+# jobs, an Actions policy refuses that action; if it starts, the action is fine.
+on:
+  push:
+    branches: ['scratch/creusot-probe-**']
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: The action the Creusot gate uses
+        uses: dtolnay/rust-toolchain@e2a55d2ffb04f378e9626c28d38b36d230d1e12f # master 2026-08-04 (v1)
+        with:
+          toolchain: stable
+      - run: rustc --version
