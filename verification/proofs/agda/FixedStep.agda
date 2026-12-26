@@ -4,18 +4,18 @@
 -- The fixed-step clock and how real time is cut into frames.
 --
 -- Model of crates/enaction-time/src/step.rs, `FixedStep::advance`
--- (lines 110-135), over natural-number ticks:
+-- (lines 121-146), over natural-number ticks:
 --
 --   model                         source
---   suc d      (step length)      `dt`, positive by the assert at lines 77-80
---   suc m      (cap)              `max_steps`, at least 1 by line 96
+--   suc d      (step length)      `dt`, positive by the assert at lines 88-91
+--   suc m      (cap)              `max_steps`, at least 1 by line 107
 --   acc                           `accumulator`
---   r ≡ 0 → (0 , acc)             lines 112-114 (non-positive input ignored)
---   a = acc + r                   line 115
---   q = a / suc d                 line 117 (floor of the quotient)
---   suc m ≤ᵇ q                    line 120 (cap test)
---   (suc m , a % suc d)           lines 121-122 and 130 (cap fires)
---   (q , a ∸ q * suc d)           lines 124 and 132 (cap does not fire)
+--   r ≡ 0 → (0 , acc)             lines 123-125 (non-positive input ignored)
+--   a = acc + r                   line 126
+--   q = a / suc d                 line 128 (floor of the quotient)
+--   suc m ≤ᵇ q                    line 131 (cap test)
+--   (suc m , a % suc d)           lines 132-133 and 141 (cap fires)
+--   (q , a ∸ q * suc d)           lines 135 and 143 (cap does not fire)
 --
 -- Scope: time is exact here. The Rust uses f64; rounding, NaN and infinity
 -- are not modelled, so nothing below bounds floating-point drift. The flag

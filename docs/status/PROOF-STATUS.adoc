@@ -144,6 +144,13 @@ manifest remains limited:
 * `verification/proofs/agda/Properties.agda` compiles under `agda --safe`, but
   labels itself an Agda proof template and proves generic list/monotonicity
   examples.
+* `verification/proofs/agda/FixedStep.agda` compiles under the canonical flags
+  and proves statements about a hand-written model of `FixedStep::advance` over
+  natural-number ticks, and about a proposed tick clock that is not implemented.
+  No refinement connects the model to the Rust source, and `f64` rounding is not
+  modelled. The exact-arithmetic theorem `cut-independent-nocap` does not hold
+  for the `f64` clock; a test in `crates/enaction-time/tests/step.rs` pins a
+  counterexample.
 * `verification/proofs/coq/TypeSafety.v` compiles, but labels itself a Coq proof
   template and proves soundness of an example expression language unrelated to
   Enaction.

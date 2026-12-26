@@ -27,9 +27,9 @@ logs. Packets that rest on unread material say so.
   way real time is cut into frames.
 - Files: new `verification/proofs/agda/FixedStep.agda`; one new line in
   `verification/proofs/agda/MANIFEST`.
-- Change: model `advance` (step.rs lines 110 to 135) over natural-number ticks.
+- Change: model `advance` (step.rs lines 121 to 146) over natural-number ticks.
   Prove (a) the claim "same total time gives the same step count however it is
-  cut" is false when the cap (lines 120 to 130) fires, by a concrete instance;
+  cut" is false when the cap (lines 131 to 141) fires, by a concrete instance;
   (b) when the cap does not fire, steps times dt plus the new accumulator equals
   the old accumulator plus the frame time.
 - Command: `cd verification/proofs/agda && agda --safe --without-K --cubical-compatible FixedStep.agda`
