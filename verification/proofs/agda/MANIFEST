@@ -4,4 +4,4 @@
 verification/proofs/agda|TomSpec.agda|gated| independent mechanisation of the model timeline (ADR-0025); written from the prose alone, ground-truthed 2026-11-17
 verification/proofs/agda|Properties.agda|gated| compiles under the canonical `agda --safe --without-K --cubical-compatible` (PROOF-POLICY §2.1)
 verification/proofs/agda|KeyChain.agda|gated| Agda twin of coq/KeyChain.v (ADR-0029); canonical flags, ground-truthed 2026-11-17
-verification/proofs/agda|FixedStep.agda|gated| fixed-step clock (enaction-time step.rs) over exact ticks: capped step count depends on the frame cut; cap-free runs and a proposed uncapped tick clock do not (steps = total div dt); f64 not modelled; checked 2026-12-25 with Agda 2.8.0 + stdlib 2.3 and Agda 2.9.0 + stdlib 2.4
+verification/proofs/agda|FixedStep.agda|gated| fixed-step clock (enaction-time step.rs) over exact ticks: capped step count depends on the frame cut; cap-free runs and a proposed uncapped tick clock do not (steps = total div dt); f64 not modelled; checked with Agda 2.6.3 + stdlib 2.3 (CI pin), Agda 2.8.0 + stdlib 2.3 and Agda 2.9.0 + stdlib 2.4
