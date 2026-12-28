@@ -39,15 +39,27 @@ REPO="acme/widget"
 NOW_S="$(date -u -d 2026-12-28T00:00:00Z +%s)"
 
 key() { printf '%s' "$1" | tr -c 'A-Za-z0-9' '_'; }
-runs_path() { printf 'repos/%s/actions/workflows/%s/runs?branch=main&status=completed&per_page=1' "$REPO" "$1"; }
+runs_path() { printf 'repos/%s/actions/workflows/%s/runs?branch=main&status=completed&per_page=30' "$REPO" "$1"; }
 jobs_path() { printf 'repos/%s/actions/runs/%s/jobs?per_page=1' "$REPO" "$1"; }
 
-# fixture DIR WORKFLOW ID CONCLUSION CREATED [JOBS]
+# run_json ID CONCLUSION CREATED [EVENT] [HEAD_REPOSITORY]: one run object.
+run_json() {
+  printf '{"id":%s,"conclusion":"%s","created_at":"%s","html_url":"https://example.invalid/runs/%s","event":"%s","head_repository":{"full_name":"%s"},"repository":{"full_name":"%s"}}' \
+    "$1" "$2" "$3" "$1" "${4:-push}" "${5:-$REPO}" "$REPO"
+}
+
+# runs_file DIR WORKFLOW RUN_JSON...: the runs answer, newest first.
+runs_file() {
+  local dir="$1" wf="$2"; shift 2
+  mkdir -p "$dir"
+  local IFS=,
+  printf '{"total_count":%s,"workflow_runs":[%s]}\n' "$#" "$*" >"$dir/$(key "$(runs_path "$wf")").json"
+}
+
+# fixture DIR WORKFLOW ID CONCLUSION CREATED [JOBS]: one push run.
 fixture() {
   local dir="$1" wf="$2" id="$3" concl="$4" created="$5" jobs="${6:-}"
-  mkdir -p "$dir"
-  printf '{"total_count":1,"workflow_runs":[{"id":%s,"conclusion":"%s","created_at":"%s","html_url":"https://example.invalid/runs/%s"}]}\n' \
-    "$id" "$concl" "$created" "$id" >"$dir/$(key "$(runs_path "$wf")").json"
+  runs_file "$dir" "$wf" "$(run_json "$id" "$concl" "$created")"
   if [ -n "$jobs" ]; then
     printf '{"total_count":%s,"jobs":[]}\n' "$jobs" >"$dir/$(key "$(jobs_path "$id")").json"
   fi
@@ -93,6 +105,29 @@ run_case 'a run older than the age limit is refused' 1 'older than 30 days' "$d"
 d="$TMP/stale-wide"; fixture "$d" a.yml 9 success "$OLD"
 STUB_DIR="$d" GH="$TMP/gh" STARTUP_GUARD_NOW="$NOW_S" bash "$CHECK" --max-age-days 90 "$REPO" a.yml >/dev/null 2>&1
 [ $? -eq 0 ] && pass '--max-age-days widens the age limit' || fail '--max-age-days widens the age limit'
+
+# A fork pull request from `main` has head_branch main too. Newer than the
+# default branch's own refused run, it must not be the run judged.
+d="$TMP/fork-pr"; runs_file "$d" a.yml \
+  "$(run_json 21 success "$RECENT" pull_request someone/fork)" \
+  "$(run_json 20 startup_failure "2026-12-26T10:00:00Z")"
+run_case 'a newer fork pull-request run does not hide a refused default-branch run' 1 'REFUSED     a.yml: newest run ended startup_failure' "$d" a.yml
+
+d="$TMP/same-repo-pr"; runs_file "$d" a.yml \
+  "$(run_json 31 success "$RECENT" pull_request_target)" \
+  "$(run_json 30 startup_failure "2026-12-26T10:00:00Z")"
+run_case 'a pull_request_target run is not judged either' 1 'startup_failure' "$d" a.yml
+
+d="$TMP/fork-push"; runs_file "$d" a.yml \
+  "$(run_json 41 success "$RECENT" push someone/fork)" \
+  "$(run_json 40 startup_failure "2026-12-26T10:00:00Z")"
+run_case 'a run whose head is another repository is not judged' 1 'startup_failure' "$d" a.yml
+
+d="$TMP/only-prs"; runs_file "$d" a.yml "$(run_json 51 success "$RECENT" pull_request someone/fork)"
+run_case 'only pull-request runs is no evidence: refused' 1 'made by this repository' "$d" a.yml
+
+d="$TMP/schedule"; runs_file "$d" a.yml "$(run_json 61 success "$RECENT" schedule)"
+run_case 'a scheduled run on the default branch is judged' 0 'refused: 0' "$d" a.yml
 
 d="$TMP/api-error"; mkdir -p "$d"; echo 'HTTP 403' >"$d/$(key "$(runs_path a.yml)").fail"
 run_case 'a failed runs call is not inspected (exit 2)' 2 'UNINSPECTED a.yml' "$d" a.yml
