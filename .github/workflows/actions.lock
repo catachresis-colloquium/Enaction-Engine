@@ -73,6 +73,7 @@ workflows:
         - 'actions/checkout@v7.0.1'
     '.github/workflows/workflow-linter.yml':
         - 'actions/checkout@v7.0.1'
+    '.github/workflows/workflow-startup-guard.yml': []
     '.github/workflows/zz-probe-creusot-faba712.yml': []
     '.github/workflows/zz-probe-creusot-main.yml': []
     '.github/workflows/zz-probe-creusot-r47616cb.yml': []

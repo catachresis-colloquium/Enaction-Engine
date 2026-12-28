@@ -1,0 +1,84 @@
+# This workflow is managed by gh actions-lock.
+# SPDX-License-Identifier: MPL-2.0
+name: Workflow Startup Guard
+
+# Fails when a gate workflow has stopped STARTING.
+#
+# GitHub refuses some runs before any job exists: `startup_failure`, or
+# `failure` with zero jobs. Such a run reports no failing check, so the gate it
+# carries goes dark without anything turning red. Measured here: from about
+# 2026-12-02 Governance, Hypatia Security Scan, Mirror, OSSF Scorecard and
+# Secret Scanner were all refused by a change outside this repository, and it
+# went unseen for three weeks. This workflow reads each one's newest completed
+# run on the default branch and fails, by name, on a refusal, on no run, or on
+# a run too old to count. A run that started and then failed is left to its own
+# check. Logic and tests: scripts/check-workflow-startup.sh,
+# tests/workflows/workflow_startup_guard_test.sh.
+#
+# This workflow carries NO `uses:`, on purpose, like lock-sync-gate.yml: no
+# Actions allow-list and no lock record can stop it from starting, so it stays
+# able to report the failure it exists to detect. Do not add a `uses:` here.
+#
+# It runs on pull requests too, and there it judges the default branch, not
+# the pull request: a red here on an unrelated pull request means the gates on
+# the default branch are not starting. There is no `paths:` filter, so it
+# reports on every pull request.
+
+on:
+  schedule:
+    # Daily, off the hour. A failed scheduled run notifies the person who last
+    # changed this schedule.
+    - cron: '23 7 * * *'
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: workflow-startup-guard-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  startup:
+    name: Gate workflows start on the default branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out without actions/checkout
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # Header form, so the credential is never written into .git/config.
+          AUTH="AUTHORIZATION: basic $(printf 'x-access-token:%s' "${TOKEN}" | base64 -w0)"
+          git init -q .
+          git remote add origin "https://github.com/${REPO}.git"
+          git -c http.extraheader="${AUTH}" fetch -q --depth 1 origin "${SHA}"
+          git checkout -q FETCH_HEAD
+          echo "checked out ${SHA}"
+
+      - name: Test the checker
+        run: bash tests/workflows/workflow_startup_guard_test.sh
+
+      - name: Check that each gate workflow starts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          # One file name per line. The contract test keeps this list and the
+          # workflow files in step.
+          GUARDED_WORKFLOWS: |
+            governance.yml
+            hypatia-scan.yml
+            mirror.yml
+            oikosbot.yml
+            scorecard.yml
+            secret-scanner.yml
+        run: |
+          set -euo pipefail
+          mapfile -t wfs < <(printf '%s\n' "${GUARDED_WORKFLOWS}" | sed '/^[[:space:]]*$/d')
+          bash scripts/check-workflow-startup.sh --branch "${DEFAULT_BRANCH:-main}" "${REPO}" "${wfs[@]}"

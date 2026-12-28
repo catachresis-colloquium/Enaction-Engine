@@ -82,6 +82,7 @@ jobs:
           bash tests/workflows/check_lock_sync_test.sh
           bash tests/workflows/proven_tests_config_test.sh
           bash tests/workflows/validate_workflows_test.sh
+          bash tests/workflows/workflow_startup_guard_test.sh
 
       - name: Test static-analysis report contracts
         run: bash tests/workflows/static_analysis_report_test.sh

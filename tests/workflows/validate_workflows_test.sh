@@ -101,6 +101,7 @@ REQUIRED_WORKFLOWS=(
     "secret-scanner.yml"
     "security-policy.yml"
     "workflow-linter.yml"
+    "workflow-startup-guard.yml"
     "proven-tests-gate.yml"
 )
 

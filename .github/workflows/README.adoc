@@ -34,3 +34,33 @@ extra coverage.
 
 Each targets a different language/surface (the Sonar gate checks a receipt, not a surface); together they cover what no single
 analyser does.
+
+== Startup guard: a gate that stops starting must turn something red
+
+GitHub refuses some runs before any job exists. The run ends `startup_failure`,
+or `failure` with zero jobs, and reports no failing check, so the gate it
+carries goes dark without anything turning red. From about 2026-12-02,
+Governance, Hypatia Security Scan, Mirror, OSSF Scorecard and Secret Scanner
+were all refused by a change outside this repository. Nothing showed it for
+three weeks.
+
+`workflow-startup-guard.yml` reads the newest completed run of each of those
+workflows, and of OikosBot, on the default branch. It runs daily, on every
+pull request and on demand. It fails, naming the workflow, when that run ended
+`startup_failure` or `failure` with zero jobs, when there is no completed run,
+or when the run is more than 30 days old. A run that started and then failed is
+left to that workflow's own check. It cannot see why GitHub refused a run: the
+API does not say.
+
+Causes measured here (pull request 133 and after):
+
+* a reusable workflow pinned to a commit whose own `actions.lock` records an
+  action with `ref:` equal to its SHA (standards `da2c748`);
+* an action or reusable workflow that the Actions allow-list in force does not
+  admit. This is settings, not code: only the owner can change it.
+
+Like `lock-sync-gate.yml`, the guard has no `uses:`, so it cannot be stopped by
+the failure it detects. Do not add one. On a pull request it judges the default
+branch, so a red there means the gates on `main` are not starting, not that the
+pull request broke them.
+
