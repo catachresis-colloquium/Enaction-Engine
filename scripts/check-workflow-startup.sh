@@ -12,7 +12,11 @@
 # (pull request 133 and the record that follows it).
 #
 # For each named workflow file this reads the newest completed run on BRANCH
-# and refuses:
+# that the repository itself made: not a pull-request run, and with this
+# repository as its head repository. The runs API's `branch=` filter matches the
+# head branch's NAME only, so a pull request from a fork's `main` matches it too
+# and could otherwise be judged in place of the default branch's own run. It
+# refuses:
 #   * conclusion `startup_failure`;
 #   * conclusion `failure` with zero jobs (the other startup signature: a
 #     callee lock the runner rejects ends this way, measured on da2c748);
@@ -33,6 +37,8 @@ set -uo pipefail
 GH="${GH:-gh}"
 BRANCH="main"
 MAX_AGE_DAYS=30
+# How many newest completed runs to search for one the repository itself made.
+PAGE=30
 
 usage() {
   echo "usage: $0 [--branch B] [--max-age-days N] OWNER/REPO WORKFLOW.yml..." >&2
@@ -88,18 +94,25 @@ for wf in "$@"; do
     continue
   fi
 
-  if ! runs="$("$GH" api "repos/$REPO/actions/workflows/$wf/runs?branch=$BRANCH&status=completed&per_page=1" 2>&1)"; then
+  if ! runs="$("$GH" api "repos/$REPO/actions/workflows/$wf/runs?branch=$BRANCH&status=completed&per_page=$PAGE" 2>&1)"; then
     report uninspected "$wf" "the runs API call failed: $(printf '%s' "$runs" | head -c 200)"
     continue
   fi
-  if ! run="$(jq -ce '.workflow_runs | if type == "array" then (.[0] // {}) else error("no workflow_runs") end' <<<"$runs" 2>/dev/null)"; then
+  # Runs come newest first. Keep the first that is not a pull-request event and
+  # whose head repository is the repository the run belongs to (a fork's head
+  # differs; the API spells both the same way, so the comparison is exact).
+  if ! run="$(jq -ce '.workflow_runs | if type == "array" then
+        (map(select((.event | IN("pull_request", "pull_request_target") | not)
+                    and .head_repository.full_name != null
+                    and .head_repository.full_name == .repository.full_name)) | .[0] // {})
+      else error("no workflow_runs") end' <<<"$runs" 2>/dev/null)"; then
     report uninspected "$wf" "the runs API answer is not readable"
     continue
   fi
 
   id="$(jq -r '.id // empty' <<<"$run")"
   if [ -z "$id" ]; then
-    report refused "$wf" "no completed run on $BRANCH; no evidence it starts"
+    report refused "$wf" "no completed run on $BRANCH made by this repository in the newest $PAGE; no evidence it starts"
     continue
   fi
   conclusion="$(jq -r '.conclusion // "none"' <<<"$run")"
